@@ -1,0 +1,336 @@
+\documentclass[11pt,aspectratio=169]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[spanish]{babel}
+
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\title{Replicar la tesis para programar una planta}
+\subtitle{Algoritmo genético en un hybrid flexible flow-shop\\
+Ilias Mpourdakos, 2025}
+\author{Calificada 3}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Qué se hizo con la tesis}
+  \begin{itemize}
+    \item La tesis compara dos formas de armar el horario de una planta por etapas.
+    \item El trabajo recoge ese algoritmo genético, con población 30, 100 generaciones y probabilidad de mutación 0,3, y lo aplica a una planta pequeña.
+    \item Sobre la misma planta corre la ALNS del repositorio: una sola lista, la mejor del arranque del genético.
+    \item La planta se genera con las reglas de la sección V.1. La semilla de la demostración es 2025. La tesis no publica esa semilla.
+  \end{itemize}
+  \vspace{0.4em}
+  El repositorio de la tesis usa IBM CPLEX, de pago. Esta réplica deja el mismo modelo de buffers y lo resuelve con OR-Tools, que es gratuito.
+\end{frame}
+
+\begin{frame}{El problema}
+  Una planta fabrica pedidos por etapas. En cada etapa hay varias máquinas que hacen lo mismo.
+  \vspace{0.6em}
+  Hay que decidir dos cosas:
+  \begin{enumerate}
+    \item En qué orden entran las órdenes de cliente.
+    \item A qué máquina de cada etapa va cada trabajo.
+  \end{enumerate}
+  \vspace{0.6em}
+  El objetivo es uno: que el último trabajo termine lo antes posible. Ese tiempo se llama makespan, \(C_{\max}\).
+\end{frame}
+
+\begin{frame}{Tres reglas de la planta de motores}
+  \begin{itemize}
+    \item Los trabajos no entran sueltos. Van en órdenes de cliente, y dentro de la orden conservan su orden.
+    \item Viajar de una máquina a otra tarda. El tiempo depende del par de máquinas y de cuántas etapas las separan.
+    \item Delante y detrás de cada máquina hay un buffer, un espacio de espera con pocos puestos.
+  \end{itemize}
+  \vspace{0.5em}
+  Varias máquinas de la misma etapa trabajan a la vez, cada una con un trabajo. Un mismo trabajo no hace dos etapas a la vez.
+\end{frame}
+
+\begin{frame}{Por qué no se busca el horario perfecto}
+  Ordenar 8 órdenes ya admite \(8! = 40\,320\) listas. Con 50 órdenes, el número de listas tiene 65 cifras.
+  \vspace{0.6em}
+  La tesis recuerda que el problema es NP-difícil. Un modelo exacto no termina en un caso de planta real.
+  \vspace{0.6em}
+  Por eso se usa una metaheurística: una búsqueda que entrega un horario bueno en un tiempo usable, sin prometer el óptimo.
+\end{frame}
+
+\begin{frame}{Los dos métodos de la tesis}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Algoritmo genético}\\
+      Muchas listas a la vez. Se eligen dos padres con ruleta, se mezclan con el cruce SX y, a veces, se cambia un tramo corto.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{ALNS}\\
+      Una sola lista. Se le quita un trozo y se vuelve a armar. Con el tiempo usa más las jugadas que salieron mejor.
+    \end{column}
+  \end{columns}
+  \vspace{0.8em}
+  Los dos corren el mismo tiempo. La ALNS arranca en la mejor lista inicial del genético. Esta exposición replica el genético. La ALNS se cita como el método contra el que la tesis lo midió.
+\end{frame}
+
+\begin{frame}{Parámetros que se respetan}
+  Tomados de la sección V.2 y del código publicado de la comparación:
+  \vspace{0.4em}
+  \begin{itemize}
+    \item 30 listas, 100 generaciones, probabilidad de mutación \(0{,}3\).
+    \item Selección por ruleta y dos padres por generación.
+    \item Cruce SX, el que la tesis eligió para el duelo: buena calidad sin el costo del cruce más lento.
+    \item Se conservan las 28 mejores listas y entran los dos hijos.
+    \item La nota de una lista es \(1/C_{\max}\).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Lo que la tesis ya había medido}
+  Makespan medio. Dentro de cada fila, menor es mejor. Cada fila promedia tres plantas y tres corridas.
+  \vspace{0.3em}
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    Órdenes \(\times\) etapas & Genético & ALNS \\
+    \midrule
+    \(10\times 3\) & 83,9 & 87,9 \\
+    \(30\times 3\) & 475,5 & 477,0 \\
+    \(50\times 3\) & 286,7 & 287,6 \\
+    \(10\times 6\) & 121,3 & 134,1 \\
+    \(30\times 6\) & 275,0 & 293,2 \\
+    \(50\times 6\) & \textbf{544,66} & \textbf{604,11} \\
+    \(10\times 9\) & 181,9 & \textbf{181,6} \\
+    \(30\times 9\) & 381,5 & 408,2 \\
+    \(50\times 9\) & 490,7 & 528,7 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.25em}
+  \normalsize
+  Para citar: \(50\times 6\), 544,66 frente a 604,11. El mejor es el genético. Excepción publicada: \(10\times 9\).
+\end{frame}
+
+\begin{frame}{Dónde se separa el genético}
+  Porcentaje de la ALNS sobre el makespan del genético. Positivo: el genético es menor.
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.92\textwidth]{slides/figuras/tesis_porcentaje.png}
+  \end{center}
+\end{frame}
+
+\begin{frame}{La muestra que sí se corre aquí}
+  No se vuelven a correr las 27 plantas de la tesis. Se construye una, con semilla 2025, para poder seguir cada paso.
+  \vspace{0.5em}
+  \begin{itemize}
+    \item 3 etapas, 8 órdenes, 16 trabajos.
+    \item Máquinas por etapa: 2, 3 y 2.
+    \item Tiempos de proceso entre 2 y 15. Algunos trabajos se saltan una etapa.
+    \item Buffers de 1 o 2 puestos. La entrada de la primera etapa y la salida de la última no tienen límite, como en el generador del repositorio.
+  \end{itemize}
+  \vspace{0.4em}
+  Con la misma semilla, la misma planta y la misma primera generación.
+\end{frame}
+
+\begin{frame}{De la lista al horario}
+  Un cromosoma es solo el orden de las ocho órdenes. Por ejemplo, \([4,5,3,0,7,1,6,2]\).
+  \vspace{0.5em}
+  \begin{enumerate}
+    \item \textbf{Least-load.} Cada trabajo, en cada etapa, entra a la máquina donde puede empezar antes, sumando el viaje.
+    \item \textbf{Buffers.} Un modelo de restricciones corre las horas si el espacio de espera no alcanza. En los cinco horarios que se certifican de esta muestra, ese ajuste no cambia el \(C_{\max}\).
+  \end{enumerate}
+  \vspace{0.4em}
+  Fitness \(= 1/C_{\max}\).
+\end{frame}
+
+\begin{frame}{Primera generación: la población}
+  Misma planta y mismos pedidos. Solo cambia el orden, y el makespan se mueve de 83 a 101.
+  \vspace{0.15em}
+  \begin{center}
+    \includegraphics[width=0.88\textwidth]{slides/figuras/poblacion.png}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Primera generación: la ruleta}
+  Cada lista ocupa un tramo proporcional a su fitness. Salen dos números al azar.
+  \vspace{0.5em}
+  \begin{itemize}
+    \item Giro 0,244: cromosoma 7, orden \([4,0,6,5,3,1,2,7]\), \(C_{\max}=89\).
+    \item Giro 0,674: cromosoma 20, orden \([5,3,4,0,6,7,1,2]\), \(C_{\max}=87\).
+  \end{itemize}
+  \vspace{0.5em}
+  Las probabilidades van solo de 3,0\,\% a 3,7\,\%. La ruleta casi no distingue. Quien cuida al mejor de la población es el reemplazo, que no lo deja salir.
+\end{frame}
+
+\begin{frame}{Primera generación: el cruce SX}
+  El hijo empieza igual que un padre y se va pareciendo al otro, intercambio a intercambio. Se detiene si ya supera al padre del que partió.
+  \vspace{0.4em}
+  \begin{itemize}
+    \item Hijo del cromosoma 7: parte de 89 y al cuarto intercambio baja a 87. Se detiene.
+    \item Hijo del cromosoma 20: parte de 87 y, como ningún intercambio lo mejora, termina en 89.
+  \end{itemize}
+  \vspace{0.4em}
+  El segundo hijo queda peor que su padre. En esta vuelta la mutación no entra a corregirlo.
+\end{frame}
+
+\begin{frame}{La mutación, cuando el sorteo la llama}
+  En la generación 1 sale \(u=0{,}964\). Como es mayor que \(0{,}3\), no hay mutación. El umbral es el de la tesis, y el sorteo cayó fuera.
+  \vspace{0.4em}
+  La primera vez que sí se aplica es la generación 5, con \(u=0{,}215\). No hay vecino a la izquierda, así que los intentos van a la derecha.
+  \vspace{0.1em}
+  \begin{center}
+    \includegraphics[width=0.72\textwidth]{slides/figuras/mutacion.png}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Primera generación: el reemplazo}
+  Salen las listas con \(C_{\max}=99\) y \(C_{\max}=101\).
+  \vspace{0.4em}
+  Entran los dos hijos: 87 y 89.
+  \vspace{0.5em}
+  \begin{tabular}{lcc}
+    \toprule
+     & Generación 0 & Generación 1 \\
+    \midrule
+    Mejor & 83 & 83 \\
+    Media & 92,2 & 91,4 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.5em}
+  El mejor no se mueve: los hijos no alcanzan a 83. La media sí baja.
+\end{frame}
+
+\begin{frame}{Cien generaciones del genético}
+  \begin{center}
+    \includegraphics[width=0.86\textwidth]{slides/figuras/convergencia.png}
+  \end{center}
+  \vspace{0.15em}
+  Al final las 30 listas valen 83, en 6 permutaciones. Una es la campeona inicial, \([4,5,3,0,7,1,6,2]\).
+\end{frame}
+
+\begin{frame}{La ALNS, sobre la misma lista}
+  Sale de \([4,5,3,0,7,1,6,2]\), la mejor lista inicial del genético. Son 400 iteraciones con la semilla 2025.
+  \vspace{0.45em}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{tabular}{l}
+        \toprule
+        Quita \\
+        \midrule
+        4 órdenes al azar \\
+        las más disímiles \\
+        un bloque seguido \\
+        las de proceso corto \\
+        las de proceso largo \\
+        dos colas \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{tabular}{l}
+        \toprule
+        Vuelve a poner \\
+        \midrule
+        al azar, en esos huecos \\
+        en el hueco de menor \(C_{\max}\) \\
+        el bloque entero \\
+        con un giro cíclico \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+  \vspace{0.45em}
+  \normalsize
+  Si la quita fue un bloque, la reconstrucción también lo es. Los pesos usan \(r=0{,}9\), el valor del repositorio.
+\end{frame}
+
+\begin{frame}{Misma planta, dos métodos}
+  Semilla 2025. 3 etapas, 8 órdenes, máquinas 2, 3 y 2. Menor makespan es mejor.
+  \vspace{0.35em}
+  \begin{tabular}{lcc}
+    \toprule
+     & Genético & ALNS \\
+    \midrule
+    Listas de partida & 30 al azar & la mejor de esas 30 \\
+    Makespan inicial & 83 & 83 \\
+    Media inicial & 92,2 & --- \\
+    Parada & 100 generaciones & 400 iteraciones \\
+    Makespan final & 83 & 83 \\
+    Media final & 83 & --- \\
+    Búsqueda, esta máquina & 0,11 s & 0,26 s \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.4em}
+  \begin{tabular}{lcc}
+    \toprule
+    Qué cambió la lista & Makespan & Decisión \\
+    \midrule
+    Mutación, generación 5 & 90 a 89 & acepta \\
+    ALNS, iteración 3 & 95 & rechaza \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Por qué en esta planta no se separan}
+  Con 8 órdenes se revisaron las 40\,320 listas bajo least-load.
+  \vspace{0.4em}
+  \begin{tabular}{lr}
+    \toprule
+     & Valor \\
+    \midrule
+    Listas posibles & 40\,320 \\
+    Menor makespan & 83 \\
+    Listas que lo alcanzan & 332 \\
+    Listas de 83 ya en el arranque & 2 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.45em}
+  En \(50\times 6\) el genético se separa porque la planta es grande. Aquí el mejor horario ya estaba en el arranque, así que la calidad se empata. El tiempo no se empata: cada método para por su regla, y 400 reconstrucciones cuestan más que 100 generaciones de 8 órdenes.
+\end{frame}
+
+\begin{frame}{La muestra, en una figura}
+  \begin{center}
+    \includegraphics[width=0.86\textwidth]{slides/figuras/muestra.png}
+  \end{center}
+  \vspace{0.1em}
+  La barra naranja es la primera lista distinta de la ALNS. Vale 95 y se rechaza.
+\end{frame}
+
+\begin{frame}{Lectura de los dos casos}
+  \small
+  \begin{tabular}{p{0.30\textwidth}p{0.62\textwidth}}
+    \toprule
+    Cuadro & Qué se puede concluir \\
+    \midrule
+    Tesis, \(50\times 6\) &
+    El genético baja el makespan de 604,11 a 544,66. Los dos métodos tuvieron el mismo tiempo de cómputo. \\
+    Semilla 2025 &
+    Los dos terminan en 83. La búsqueda dura cerca de 0,11 s y 0,26 s. La calidad se empata y el reloj no. \\
+    Por qué se invierte &
+    Ocho órdenes, y el menor makespan ya estaba en la población inicial. La ventaja de las plantas grandes no tiene dónde aparecer. \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.4em}
+  \normalsize
+  Una fila de la tesis no se compara con otra fila: cada fila es otro sorteo de planta.
+\end{frame}
+
+\begin{frame}{Resultado de la comparación}
+  \begin{tabular}{lp{0.68\textwidth}}
+    \toprule
+    Tesis, \(50\times 6\) & 544,66 contra 604,11. El mejor es el genético, con el mismo tiempo de cómputo. \\
+    \midrule
+    Semilla 2025 & Makespan 83 y 83. La búsqueda del genético dura menos. La calidad se empata. \\
+    \midrule
+    Lectura & En la planta de 8 órdenes el mejor horario ya estaba en el arranque. En \(50\times 6\) eso no ocurre. \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\end{document}
