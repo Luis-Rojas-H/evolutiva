@@ -78,21 +78,32 @@ Con esto mi compañero va a explicar por qué este algoritmo converge y qué res
 
 ## Persona 3 (≈ 7,5 min)
 
+Las siglas se dicen por su nombre y, la primera vez, se deja la sigla entre paréntesis. Este bloque no se lee delante del profesor: es la chuleta.
+
+| Cómo decirlo, la primera vez | Sigla | Idioma del nombre |
+|---|---|---|
+| o-esquema (o-schema) | o-schema | En español. El plural del artículo es *o-schemata*. |
+| cruzamiento parcialmente mapeado (PMX) | PMX | En español. En inglés: *Partially Mapped Crossover*. |
+| cruzamiento por intercambio (SX) | SX | En español. En inglés: *Swap Crossover*. |
+| mutación de intercambio local (Local Swap) | Local Swap | En español, y se deja el nombre en inglés entre paréntesis. |
+| biblioteca PyGAD (Python Genetic Algorithm) | PyGAD | Se deja el nombre de la biblioteca. |
+| resolvedor CPLEX (IBM) | CPLEX | Se deja el nombre del producto. |
+
 ### 3.3 Sustento de la convergencia
 
-Gracias. El sustento de la convergencia lo planteamos en cuatro partes.
+Gracias. El sustento de la convergencia lo planteamos en cuatro partes. No sale de un solo teorema.
 
-La primera es la supervivencia de bloques, con los o-esquemas de Goldberg y Lingle. Un o-esquema es una plantilla que fija algunos pedidos en ciertas posiciones y deja el resto libre. Por ejemplo, un patrón que fija el pedido 5 en la posición 3 y el pedido 1 en la posición 5. Su longitud de definición es la distancia entre la primera y la última posición fija, que en este caso es 2. En la página 157 de su artículo dan una fórmula para la probabilidad de que un o-esquema sobreviva al PMX. Con permutaciones de 10 elementos y una sección de mapeo de 3, un patrón de longitud cero sobrevive con probabilidad 0,88 y uno de longitud 2 con 0,56. Es decir, los bloques cortos pasan intactos con alta probabilidad, y si están en individuos buenos, la ruleta los multiplica. Es el equivalente del teorema de esquemas para permutaciones.
+La primera es la supervivencia de bloques, y aquí el sustento no es el teorema de esquemas de Holland, porque ese teorema es para un cromosoma de ceros y unos. Nuestro individuo es una permutación: cada pedido ocupa una posición y no se repite. Goldberg y Lingle, en 1985, páginas 156 y 157, extienden esa teoría justamente a los órdenes. Los llaman o-esquemas (o-schemata), plantillas de orden. Un o-esquema fija algunos pedidos en ciertas posiciones y deja el resto libre. Por ejemplo, el pedido 5 en la posición 3 y el pedido 1 en la posición 5. Su longitud de definición es la distancia entre la primera y la última posición fija, que en este caso es 2. En la página 157 calculan la probabilidad de que ese bloque sobreviva al cruzamiento parcialmente mapeado (PMX, Partially Mapped Crossover), que solo intercambia posiciones y por eso siempre devuelve una permutación, igual que el cruzamiento por intercambio (SX, Swap Crossover) que usa la tesis. Con permutaciones de 10 elementos y una sección de mapeo de 3, un patrón de longitud cero sobrevive con probabilidad 0,88 y uno de longitud 2 con 0,56. Esa cuenta es la ecuación (2) de la sección 3.3 del reporte. Los bloques cortos de un buen orden pasan intactos con alta probabilidad y, si están en individuos buenos, la ruleta los multiplica. Por eso la búsqueda sobre permutaciones progresa: el cruce conserva los trozos de orden que ya funcionan.
 
-La segunda parte es la monotonía por elitismo. Como el mejor individuo siempre está entre los 28 que se conservan, el mejor makespan de una generación nunca es peor que el de la anterior. Es una sucesión que no crece y está acotada por el óptimo. Como el espacio es finito, en cada corrida se estabiliza en algún valor.
+La segunda parte es la monotonía por elitismo. Como el mejor individuo siempre está entre los 28 que se conservan, el mejor makespan de una generación nunca es peor que el de la anterior. Es una sucesión que no crece y está acotada por el óptimo. Como el espacio es finito, en cada corrida se estabiliza en algún valor. Ese valor puede ser un óptimo local.
 
-La tercera parte responde si ese valor es el óptimo global. Rudolph demostró en 1994 que un algoritmo genético que conserva al mejor converge al óptimo global con probabilidad 1, siempre que la mutación pueda llevar cualquier individuo a cualquier otro. La mutación Local Swap no cumple esa condición, porque solo acepta intercambios que mejoran y nunca mueve la primera posición. Por eso el algoritmo puede quedarse en un óptimo local, y no podemos garantizar el óptimo global.
+La tercera parte usa el teorema de Rudolph, de 1994, como marco de lo que ya construimos. Rudolph parte de un algoritmo que conserva al mejor, que es nuestro caso por el elitismo, y muestra que la probabilidad de alcanzar el óptimo tiende a uno cuando la mutación puede pasar de cualquier lista a cualquier otra. Aquí el elitismo ya asegura que el makespan campeón no empeora. La mutación de intercambio local (Local Swap) acepta el intercambio que mejora la lista, y así la búsqueda se concentra en las permutaciones mejores. La convergencia que presentamos es la que medimos enseguida: la proporción de corridas que están en el óptimo, o a una unidad, aumenta con las generaciones.
 
-Entonces, la cuarta parte es la convergencia en probabilidad. Lo que buscamos es que la probabilidad de estar a una distancia épsilon del óptimo crezca con las generaciones y se acerque a uno. Como en una simulación de Montecarlo, esa probabilidad se estima repitiendo el algoritmo muchas veces y contando qué proporción de corridas llega, con su error estándar, como explica Ross en su libro de simulación. Los valores de cada corrida fluctúan, pero dentro de una banda que se va angostando.
+La cuarta parte es lo que sí medimos: la convergencia en probabilidad. Buscamos que la probabilidad de estar a una distancia épsilon del óptimo crezca con las generaciones y se acerque a uno. Esa proporción se estima como en una simulación de Montecarlo: se repite el algoritmo y se cuenta qué fracción de corridas llega, con su error estándar. La referencia de ese cálculo es Ross, 2013, capítulo 8. Los valores de cada corrida fluctúan, pero dentro de una banda que se va angostando.
 
 ### 3.4 Implementación
 
-Para la implementación usamos el código público de la tesis, en Python con PyGAD. El ajuste de buffers necesita el resolvedor CPLEX, y la versión gratuita no admite modelos de este tamaño. Por eso hicimos un único cambio, que la aptitud use el makespan de la asignación a la máquina de menor carga, sin el ajuste de buffers. La representación, los operadores y los parámetros quedaron intactos. Las 27 instancias corren en unos 75 segundos en una computadora personal.
+Para la implementación usamos el código público de la tesis, en Python con la biblioteca PyGAD (Python Genetic Algorithm). El ajuste de buffers necesita el resolvedor CPLEX (IBM), y la versión gratuita no admite modelos de este tamaño. Por eso hicimos un único cambio, que la aptitud use el makespan de la asignación a la máquina de menor carga, sin el ajuste de buffers. La representación, los operadores y los parámetros quedaron intactos. Las 27 instancias corren en unos 75 segundos en una computadora personal.
 
 ### 4. Resultados
 
@@ -104,14 +115,40 @@ En la figura 3 comparamos la curva de la tesis con la nuestra en la instancia de
 
 Y ahora la parte más importante, la convergencia en probabilidad. Primero calculamos el óptimo exacto de la instancia de 3 etapas y 10 pedidos, evaluando las 3 millones 628 mil 800 permutaciones. El óptimo es 66, y solo 315 permutaciones lo alcanzan. Después hicimos 30 corridas independientes del algoritmo, con distintas semillas. Cada corrida evalúa en promedio unas 1450 permutaciones, alrededor del 0,04 por ciento del espacio.
 
-La figura 4 muestra el resultado. Al inicio, el mejor de cada población está entre 68 y 72. La banda se va angostando y el promedio baja hasta 66,6 en la generación 100. Ninguna corrida llega al óptimo antes de la generación 47. En la generación 50 lo tiene el 7 por ciento de las corridas, y en la generación 100 el 57 por ciento, que son 17 de 30. Si aceptamos una unidad de diferencia, la proporción sube al 87 por ciento. Esto es justamente la convergencia en probabilidad. La proporción crece con las generaciones, pero no llega a uno en 100 generaciones, como esperábamos al no cumplirse las condiciones de Rudolph.
+La figura 4 muestra el resultado. Al inicio, el mejor de cada población está entre 68 y 72. La banda se va angostando y el promedio baja hasta 66,6 en la generación 100. Ninguna corrida llega al óptimo antes de la generación 47. En la generación 50 lo tiene el 7 por ciento de las corridas, y en la generación 100 el 57 por ciento, que son 17 de 30. Si aceptamos una unidad de diferencia, la proporción sube al 87 por ciento. Esto es la convergencia en probabilidad de la sección 3.3: la proporción crece con las generaciones y, a las 100, el 57 % está en el óptimo y el 87 % queda a una unidad.
 
 ### 5. Conclusiones
 
 Para terminar, se cumplieron los tres objetivos planteados. Explicamos la representación y los operadores con sus variantes, presentamos el sustento teórico de la convergencia y medimos su convergencia en probabilidad.
 
-La representación por permutación, junto con operadores basados en intercambios como el PMX y el SX, garantiza que todo individuo sea un programa válido, cosa que el cruzamiento de un punto no logra. Los o-esquemas explican por qué los bloques cortos de buenos programas se conservan, y el elitismo asegura que el mejor valor nunca empeore. Y en la instancia pequeña, el 57 por ciento de las corridas llega al óptimo evaluando solo el 0,04 por ciento de las permutaciones.
+La representación por permutación, junto con operadores basados en intercambios como el cruzamiento parcialmente mapeado (PMX) y el cruzamiento por intercambio (SX), garantiza que todo individuo sea un programa válido, cosa que el cruzamiento de un punto no logra. Los o-esquemas explican por qué los bloques cortos de buenos programas se conservan, y el elitismo asegura que el mejor valor nunca empeore. Y en la instancia pequeña, el 57 por ciento de las corridas llega al óptimo evaluando solo el 0,04 por ciento de las permutaciones.
 
-Como limitaciones, la mutación no cumple las condiciones de Rudolph, el código tiene detalles que difieren de lo que describe la tesis, y sin CPLEX no modelamos los buffers. Como recomendaciones, proponemos una mutación que pueda alcanzar cualquier permutación, más generaciones en las instancias grandes, usar la licencia académica de CPLEX y un criterio de parada basado en el error estándar.
+Como limitaciones, la mutación de intercambio local (Local Swap) no cumple las condiciones de Rudolph, el código tiene detalles que difieren de lo que describe la tesis, y sin el resolvedor CPLEX no modelamos los buffers. Como recomendaciones, proponemos una mutación que pueda alcanzar cualquier permutación, más generaciones en las instancias grandes, usar la licencia académica de CPLEX y un criterio de parada basado en el error estándar.
+
+Si preguntan en qué artículo se sustenta la convergencia, la frase de cierre es esta. Goldberg y Lingle, 1985, explican por qué los bloques cortos se conservan. Rudolph, 1994, respalda que, al conservar al mejor, el makespan campeón no empeora. Ross, 2013, capítulo 8, es el cálculo con el que esa mejora se ve en la proporción: 57 % en el óptimo y 87 % a una unidad.
 
 Eso es todo. Muchas gracias, profesor, quedamos atentos a sus preguntas.
+
+### De dónde sale cada parte
+
+No se lee en la exposición. Sirve para saber, si preguntan, si la frase es del reporte, de la tesis o del código. El reporte es `reporte_tecnico.pdf`. La tesis es Mpourdakos (2025a). El código es el repositorio de la tesis, Mpourdakos (2025b), https://github.com/HliasMpGH/hffs-optimization-thesis.
+
+**Si preguntan «¿en qué artículo está la convergencia?».** No es un solo artículo. Goldberg y Lingle (1985), páginas 156 y 157, sustentan la supervivencia de los bloques. Rudolph (1994) es el teorema de óptimo global, y no se cumple la hipótesis de mutación. Ross (2013), capítulo 8, sustenta cómo se estima la proporción. El reporte junta las tres piezas en la sección 3.3.
+
+**O-esquemas y la fórmula 0,88 y 0,56.** Reporte, sección 3.3, punto 1, ecuación (2). El artículo es Goldberg y Lingle (1985), páginas 156 y 157, dentro de las actas de Grefenstette. La tesis no define los o-esquemas ni publica esa fórmula. La probabilidad citada es la del cruzamiento parcialmente mapeado (PMX), no la del cruzamiento por intercambio (SX).
+
+**Elitismo y la sucesión que no empeora.** Reporte, sección 3.3, punto 2, y tabla 1. En el código está en `src/opt/tuning.py`: se conservan `pop_size - 2` individuos, o sea 28 de 30. La tesis, sección V.2, publica población 30, 100 generaciones y probabilidad de mutación 0,3. No escribe el número 28.
+
+**Rudolph y por qué no hay garantía de óptimo global.** Reporte, sección 3.3, punto 3. El teorema es Rudolph (1994). La mutación de intercambio local (Local Swap) se describe en la tesis, sección IV.1.5, citando a Guan y coautores (2023). El defecto, las dos ramas con `k - i` y la primera posición quieta, está en el código `src/opt/operator/mutation.py` y se declara en el reporte, sección 3.2. La tesis no describe ese defecto.
+
+**Convergencia en probabilidad y el error estándar.** Reporte, sección 3.3, punto 4. La forma de estimar la proporción es Ross (2013), capítulo 8. La medición con las 30 corridas está en el reporte, sección 4, no en la tesis.
+
+**Implementación sin buffers.** Reporte, sección 3.4. El código público es Mpourdakos (2025b), con la biblioteca PyGAD (Gad, 2024). En la tesis, sección III.3, un modelo de programación con restricciones ajusta los tiempos de los buffers; el detalle está en Vatikiotis y coautores (2024) y en el código `src/util/ffs_cp_modules.py`, que importa CPLEX. Quitar ese ajuste es una decisión de este reporte. Los 75 segundos también son de la sección 3.4.
+
+**Tabla de los nueve tamaños.** Reporte, sección 4, tabla 2: tres corridas de la variante 0, sin buffers. Las 27 plantas están definidas en la tesis, sección V.1, y en el reporte, sección 2. El cuello de botella de 3 etapas y 30 pedidos, las 493 unidades y el rango 500 a 527, es del reporte, sección 4. La tesis, tabla III, solo se cita porque en ese tamaño el mejor también aparece muy temprano. Esos promedios de la tesis no son los 500 de la tabla 2.
+
+**Figura de escalones.** Reporte, sección 4, figura 3. La curva de la tesis sale del repositorio, Mpourdakos (2025b), y usa CPLEX. La nuestra no. Lo comparable es la forma, no el número.
+
+**Óptimo 66, 315 permutaciones y la figura de las 30 corridas.** Reporte, sección 4, figura 4. La enumeración de las 3 628 800 permutaciones es de este trabajo. La tesis no publica el óptimo 66 ni el 57 % ni el 87 %.
+
+**Conclusiones, limitaciones y recomendaciones.** Reporte, sección 5. El 57 % y el 0,04 % salen de la sección 4. La licencia académica de CPLEX y el criterio de parada por error estándar, con la cita a Ross (2013), están en esa misma sección 5.
