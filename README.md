@@ -2,6 +2,10 @@
 
 Material de CC521. La última presentación y el sustento que pidió el profesor están en este repositorio.
 
+## Estudio
+
+Mapa de las tres prácticas, con los papers y el código de cada una: `estudio/referencias.md`. Los prompts de audio, video y cuestionario para NotebookLM están en `estudio/notebooklm.md`.
+
 ## Calificada 5
 
 Exposición del reporte técnico. Para preparar las preguntas de después, leer `calificada5/estudio_y_preguntas.md`. El guion está en `calificada5/dialogo (2).md`, las diapositivas en `calificada5/expo_reporte (1).pdf` y las cifras en `calificada5/reporte_tecnico.pdf`.
